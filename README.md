@@ -31,6 +31,54 @@ docker cp oksana-wg-build:/out/oksana-wg ./bin/oksana-wg
 docker rm oksana-wg-build
 ```
 
+## Server Bootstrap
+
+Для первой настройки сервера:
+
+```bash
+sh ./scripts/bootstrap-server.sh
+```
+
+После этого:
+
+```bash
+git remote add production root@<server-ip>:/var/repositories/oksana-vpn-wireguard
+git push -u production main
+```
+
+После первого `push` бинарник будет собран в:
+
+```text
+/var/apps/oksana-vpn-wireguard/bin/oksana-wg
+```
+
+Для запуска агента в фоне через `systemd`:
+
+```bash
+sh /var/apps/oksana-vpn-wireguard/scripts/install-systemd-service.sh
+```
+
+## One-Step Deploy
+
+Если хотите выполнить все одной командой с локальной машины:
+
+```bash
+sh ./scripts/deploy.sh
+```
+
+Скрипт сам:
+- подготовит сервер
+- локально соберет Linux-бинарник
+- загрузит бинарник на сервер
+- сгенерирует и загрузит `config.yml`
+- установит и запустит `systemd`-сервис
+
+При необходимости можно переопределить:
+
+```bash
+SERVER_HOST=root@31.128.43.64 SERVER_IP=31.128.43.64 sh ./scripts/deploy.sh
+```
+
 ## API
 
 - `POST /api/v1/install`
