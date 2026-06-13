@@ -1,0 +1,22 @@
+server:
+  listen: "127.0.0.1:8090"
+
+auth:
+  username: "admin"
+  password: "change-me"
+
+wireguard:
+  interface: "wg0"
+  listen_port: 51820
+  endpoint: "vpn.example.com"
+  ipv4_subnet: "10.7.0.0/24"
+  ipv6_subnet: "fddd:2c4:2c4:2c4::/64"
+  default_dns:
+    - "1.1.1.1"
+    - "1.0.0.1"
+  config_path: "/etc/wireguard/wg0.conf"
+
+paths:
+  clients_dir: "/opt/oksana-vpn/wireguard/clients"
+  backups_dir: "/opt/oksana-vpn/wireguard/backups"
+  sqlite_path: "/opt/oksana-vpn/wireguard/state.db"
