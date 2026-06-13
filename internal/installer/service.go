@@ -129,14 +129,51 @@ func (s *Service) ensureIPForwarding(ctx context.Context) error {
 
 func (s *Service) ensureNAT(ctx context.Context) error {
 	if err := s.runner.Run(ctx, "iptables", "-t", "nat", "-C", "POSTROUTING", "-s", s.cfg.WireGuard.IPv4Subnet, "-j", "MASQUERADE"); err == nil {
-		return nil
+		return s.ensureForwardRules(ctx)
 	}
 
 	if err := s.runner.Run(ctx, "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", s.cfg.WireGuard.IPv4Subnet, "-j", "MASQUERADE"); err != nil {
 		return err
 	}
 
+	return s.ensureForwardRules(ctx)
+}
+
+func (s *Service) ensureForwardRules(ctx context.Context) error {
+	externalIface, err := s.defaultInterface(ctx)
+	if err != nil {
+		return err
+	}
+
+	if err := s.runner.Run(ctx, "iptables", "-C", "FORWARD", "-i", s.cfg.WireGuard.Interface, "-o", externalIface, "-j", "ACCEPT"); err != nil {
+		if err := s.runner.Run(ctx, "iptables", "-I", "FORWARD", "1", "-i", s.cfg.WireGuard.Interface, "-o", externalIface, "-j", "ACCEPT"); err != nil {
+			return err
+		}
+	}
+
+	if err := s.runner.Run(ctx, "iptables", "-C", "FORWARD", "-i", externalIface, "-o", s.cfg.WireGuard.Interface, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-j", "ACCEPT"); err != nil {
+		if err := s.runner.Run(ctx, "iptables", "-I", "FORWARD", "2", "-i", externalIface, "-o", s.cfg.WireGuard.Interface, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-j", "ACCEPT"); err != nil {
+			return err
+		}
+	}
+
 	return nil
+}
+
+func (s *Service) defaultInterface(ctx context.Context) (string, error) {
+	output, err := s.runner.Output(ctx, "ip", "route", "show", "default")
+	if err != nil {
+		return "", err
+	}
+
+	fields := strings.Fields(output)
+	for i := 0; i < len(fields)-1; i++ {
+		if fields[i] == "dev" {
+			return fields[i+1], nil
+		}
+	}
+
+	return "", fmt.Errorf("default network interface not found")
 }
 
 func (s *Service) writeKernelSetting(path, value string) error {

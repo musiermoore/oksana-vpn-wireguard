@@ -55,6 +55,11 @@ func (s *Service) EnsureServerConfig(ctx context.Context) error {
 		return err
 	}
 
+	externalIface, err := s.defaultInterface(ctx)
+	if err != nil {
+		return err
+	}
+
 	ipv4Address, err := firstIP(s.cfg.WireGuard.IPv4Subnet)
 	if err != nil {
 		return err
@@ -79,7 +84,11 @@ func (s *Service) EnsureServerConfig(ctx context.Context) error {
 		"PrivateKey = " + privateKey,
 		"SaveConfig = false",
 		fmt.Sprintf("PostUp = iptables -t nat -C POSTROUTING -s %s -j MASQUERADE || iptables -t nat -A POSTROUTING -s %s -j MASQUERADE", s.cfg.WireGuard.IPv4Subnet, s.cfg.WireGuard.IPv4Subnet),
+		fmt.Sprintf("PostUp = iptables -C FORWARD -i %s -o %%i -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT || iptables -I FORWARD 1 -i %s -o %%i -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT", externalIface, externalIface),
+		fmt.Sprintf("PostUp = iptables -C FORWARD -i %%i -o %s -j ACCEPT || iptables -I FORWARD 1 -i %%i -o %s -j ACCEPT", externalIface, externalIface),
 		fmt.Sprintf("PostDown = iptables -t nat -C POSTROUTING -s %s -j MASQUERADE && iptables -t nat -D POSTROUTING -s %s -j MASQUERADE || true", s.cfg.WireGuard.IPv4Subnet, s.cfg.WireGuard.IPv4Subnet),
+		fmt.Sprintf("PostDown = iptables -C FORWARD -i %s -o %%i -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && iptables -D FORWARD -i %s -o %%i -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT || true", externalIface, externalIface),
+		fmt.Sprintf("PostDown = iptables -C FORWARD -i %%i -o %s -j ACCEPT && iptables -D FORWARD -i %%i -o %s -j ACCEPT || true", externalIface, externalIface),
 		"",
 	}, "\n")
 
@@ -554,4 +563,20 @@ func (s *Service) ensureReady(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+func (s *Service) defaultInterface(ctx context.Context) (string, error) {
+	output, err := s.runner.Output(ctx, "ip", "route", "show", "default")
+	if err != nil {
+		return "", err
+	}
+
+	fields := strings.Fields(output)
+	for i := 0; i < len(fields)-1; i++ {
+		if fields[i] == "dev" {
+			return fields[i+1], nil
+		}
+	}
+
+	return "", fmt.Errorf("default network interface not found")
 }

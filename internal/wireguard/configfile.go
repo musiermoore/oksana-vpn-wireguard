@@ -85,8 +85,14 @@ func firstIP(network string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	base := make(net.IP, len(ip))
-	copy(base, ip.Mask(ipNet.Mask))
+
+	masked := ip.Mask(ipNet.Mask)
+	if ipv4 := masked.To4(); ipv4 != nil {
+		masked = ipv4
+	}
+
+	base := make(net.IP, len(masked))
+	copy(base, masked)
 	incrementIP(base)
 	ones, _ := ipNet.Mask.Size()
 	return fmt.Sprintf("%s/%d", base.String(), ones), nil

@@ -172,9 +172,12 @@ EOF
 }
 
 upload_artifacts() {
-  scp "${LOCAL_BIN_PATH}" "${SERVER_HOST}:${REMOTE_BIN_PATH}"
-  scp "${TMP_CONFIG_PATH}" "${SERVER_HOST}:${CONFIG_REMOTE_PATH}"
-  ssh "${SERVER_HOST}" "chmod 755 '${REMOTE_BIN_PATH}' && chmod 600 '${CONFIG_REMOTE_PATH}'"
+  remote_bin_tmp="${REMOTE_BIN_PATH}.tmp"
+  remote_config_tmp="${CONFIG_REMOTE_PATH}.tmp"
+
+  scp "${LOCAL_BIN_PATH}" "${SERVER_HOST}:${remote_bin_tmp}"
+  scp "${TMP_CONFIG_PATH}" "${SERVER_HOST}:${remote_config_tmp}"
+  ssh "${SERVER_HOST}" "mv '${remote_bin_tmp}' '${REMOTE_BIN_PATH}' && mv '${remote_config_tmp}' '${CONFIG_REMOTE_PATH}' && chmod 755 '${REMOTE_BIN_PATH}' && chmod 600 '${CONFIG_REMOTE_PATH}'"
 }
 
 start_service() {

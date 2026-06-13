@@ -32,3 +32,14 @@ func TestRemovePeerBlock(t *testing.T) {
 		t.Fatal("expected user_1 block to be removed")
 	}
 }
+
+func TestFirstIPIPv4(t *testing.T) {
+	got, err := firstIP("10.7.0.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got != "10.7.0.1/24" {
+		t.Fatalf("unexpected first IPv4 address: %s", got)
+	}
+}
